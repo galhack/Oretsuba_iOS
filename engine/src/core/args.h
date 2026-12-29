@@ -36,6 +36,10 @@ public:
 		if (!p) return;
 		size_t n = v.size();
 		if (limit && n + 1 > limit) n = limit - 1;
+		if (!vm_.mem().valid(p, n + 1)) {
+			vm_.mem().host(p, n + 1);  // record the VM fault without copying into scratch_
+			return;
+		}
 		uint8_t *d = vm_.mem().host(p, n + 1);
 		memcpy(d, v.data(), n);
 		d[n] = 0;

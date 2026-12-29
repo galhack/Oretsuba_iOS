@@ -57,6 +57,7 @@ public:
 	Vm vm;
 	AudioMixer mixer;
 	SoundManager sound;
+	std::map<std::pair<int, int>, uint32_t> voice_string_cache;  // VM strings owned by one engine
 	Input input;
 	Scheduler tasks;      // DAT_00503214: animations, effects, transitions
 	std::unique_ptr<TextSystem> text;

@@ -222,14 +222,15 @@ void register_system_natives(Engine &e) {
 		int g = a.i(0);
 		if (g < 0 || g >= int(vi.characters.size())) return int32_t(vi.characters.size());
 		VoiceCharacter &c = vi.characters[size_t(g)];
-		// strings are handed out as VM pointers; keep one cached copy per character/field
-		static std::map<std::pair<int, int>, uint32_t> cache;
+		// Strings are handed out as VM pointers. Keep one allocation per
+		// character/field for this engine, and never free a pointer from a
+		// previous engine's arena.
 		auto str = [&](int field, const std::string &s) -> int32_t {
 			auto key = std::make_pair(g, field);
-			auto it = cache.find(key);
-			if (it != cache.end()) e.vm.mem().free(it->second);
+			auto it = e.voice_string_cache.find(key);
+			if (it != e.voice_string_cache.end()) return int32_t(it->second);
 			uint32_t p = e.vm.mem().alloc_string(s, "voice_name");
-			cache[key] = p;
+			e.voice_string_cache[key] = p;
 			return int32_t(p);
 		};
 		switch (a.i(1)) {
@@ -301,6 +302,11 @@ void register_system_natives(Engine &e) {
 	def(0x4e, "memcpy", [&e](Args &a) {
 		uint32_t dst = a.u(0), src = a.u(1), n = a.u(2);
 		if (!dst || !src) return 0;
+		if (!e.vm.mem().valid(dst, n) || !e.vm.mem().valid(src, n)) {
+			e.vm.mem().host(dst, n);
+			e.vm.mem().host(src, n);
+			return 0;
+		}
 		memmove(e.vm.mem().host(dst, n), e.vm.mem().host(src, n), n);
 		return 1;
 	});

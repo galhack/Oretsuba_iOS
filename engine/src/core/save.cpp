@@ -181,12 +181,7 @@ static int ring_slot(Engine &e, int bank, int slot, bool for_save) {
 		int next = e.opt8(next_off);
 		if (bank == 11 && (next < 5 || next > 9)) next = 5;
 		if (for_save) {
-			int s = next;
-			int n = s + 1;
-			if (n >= base + span) n = base;
-			e.set_opt8(next_off, uint8_t(n));
-			e.set_opt8(bank == 10 ? 0xedf : 0xee0, uint8_t(s));
-			return s;
+			return next;
 		}
 		// newest existing file walking backwards from the next index
 		for (int k = 1; k <= span; ++k) {
@@ -201,6 +196,7 @@ static int ring_slot(Engine &e, int bank, int slot, bool for_save) {
 }
 
 int Engine::save_game(int bank, int slot) {
+	const bool ring_slot_used = slot < 0 && (bank == 10 || bank == 11);
 	slot = ring_slot(*this, bank, slot, true);
 	if (slot < 0) return 1;
 	std::vector<uint8_t> file(kHeaderAt, 0);
@@ -224,6 +220,15 @@ int Engine::save_game(int bank, int slot) {
 	w.u8(checksum(blob.data(), blob.size()));
 	w.bytes(blob);
 	if (!write_file(save_path(save_file_name(bank, slot)), w.data())) return 2;
+	if (ring_slot_used) {
+		const int base = bank == 10 ? 0 : 5;
+		const int span = bank == 10 ? 10 : 5;
+		const int next_off = bank == 10 ? 0xedb : 0xedc;
+		int next = slot + 1;
+		if (next >= base + span) next = base;
+		set_opt8(next_off, uint8_t(next));
+		set_opt8(bank == 10 ? 0xedf : 0xee0, uint8_t(slot));
+	}
 	set_opt8(0xede, 1);
 	save_options();
 	write_gamedata();

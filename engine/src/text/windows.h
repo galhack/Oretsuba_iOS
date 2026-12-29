@@ -165,6 +165,10 @@ public:
 	void clear();                                   // N_2ea
 	int highlight(int i, bool on);                  // N_30a
 	bool item_pos(int i, int &px, int &py);         // N_2eb
+	// Read-only item inspection for accessibility and automated UI tests.
+	int item_count() const { return int(items_.size()); }
+	bool item_enabled(int i) const;
+	const std::string &item_text(int i) const;
 	void set_bg_style(int mode, uint32_t rgb, int alpha);  // vt+0x88
 	void layout();
 
@@ -206,6 +210,7 @@ private:
 	struct Item {
 		ImageRef img;
 		std::unique_ptr<Sprite> spr;
+		std::string text;
 		int fw = 0, fh = 0, nframes = 2;
 		bool disabled = false;
 		int frame = 0;

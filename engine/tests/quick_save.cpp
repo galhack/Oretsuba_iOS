@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "core/engine.h"
 #include "platform/apple/apple_platform.h"
@@ -43,6 +44,13 @@ int main(int argc, char **argv) {
         check(std::string(engine.vm.mem().cstr(output)).find("latest wrapped save") != std::string::npos,
               "confirmation refers to the newest save after rollover");
         check(engine.opt8(0xedc) == next, "reading a description does not advance the ring");
+        int next_before_failure = engine.opt8(0xedc);
+        int last_before_failure = engine.opt8(0xee0);
+        check(chmod(saves, 0555) == 0, "save directory can be made read-only");
+        check(engine.save_game(11, -1) == 2, "quick save reports a failed write");
+        check(engine.opt8(0xedc) == next_before_failure && engine.opt8(0xee0) == last_before_failure,
+              "failed quick save does not advance the ring or last-slot pointer");
+        chmod(saves, 0755);
         engine.vm.mem().wr32(scene, 0);
         check(engine.load_game(11, -1) == 0, "quick load reads the same newest save");
         check(engine.vm.mem().rd32(scene) == 70, "quick load restores the newest state");

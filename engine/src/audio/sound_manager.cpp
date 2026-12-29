@@ -56,6 +56,21 @@ bool VoiceInfo::parse(const std::vector<uint8_t> &d) {
 
 SoundManager::SoundManager(AudioMixer &mixer, Reader reader) : mixer_(mixer), reader_(std::move(reader)) {}
 
+// The original S04_13B script requests SE\SE23.OGG while the shipped archive
+// contains se023.ogg. Resolve only the unambiguous short numeric SE spelling;
+// all other missing resources must still fail through the normal path.
+static std::string zero_padded_se_alias(const std::string &name) {
+	std::string up = to_upper_ascii(name);
+	const std::string prefix = "SE\\SE";
+	if (up.rfind(prefix, 0) != 0) return std::string();
+	size_t p = prefix.size(), q = p;
+	while (q < up.size() && up[q] >= '0' && up[q] <= '9') ++q;
+	if (q == p || q - p > 2 || up.compare(q, std::string::npos, ".OGG") != 0) return std::string();
+	std::string digits = up.substr(p, q - p);
+	while (digits.size() < 3) digits.insert(digits.begin(), '0');
+	return "SE\\SE" + digits + ".OGG";
+}
+
 static int lerp_ms(int from, int to, int64_t elapsed, int ms) {
 	if (ms <= 0 || elapsed >= ms) return to;
 	if (elapsed <= 0) return from;
@@ -68,7 +83,16 @@ bool SoundManager::load_sound(Sound &s, const std::string &name, const std::stri
 	s.name2 = name2;
 	s.stream = stream;
 	std::vector<uint8_t> d;
-	if (!reader_(name, d)) {
+	bool found = reader_(name, d);
+	if (!found) {
+		std::string alias = zero_padded_se_alias(name);
+		if (!alias.empty() && reader_(alias, d)) {
+			s.name = alias;
+			found = true;
+			log_info("sound: resolved %s as %s", name.c_str(), alias.c_str());
+		}
+	}
+	if (!found) {
 		log_warn("sound: missing %s", name.c_str());
 		return false;
 	}

@@ -698,6 +698,7 @@ int SelectWindow::add_item(const char *text, bool disabled) {
 	if (!f || !text) return 1;
 	auto it = std::make_unique<Item>();
 	it->disabled = disabled;
+	it->text = text;
 	const ImageRef &base = item_bg_.out;
 	int n;
 	if (!base) {
@@ -825,6 +826,15 @@ bool SelectWindow::item_pos(int i, int &px, int &py) {
 	px = it.spr->x + ml + 8;
 	py = it.spr->y + it.fh / 2;
 	return true;
+}
+
+bool SelectWindow::item_enabled(int i) const {
+	return i >= 0 && i < int(items_.size()) && !items_[size_t(i)]->disabled;
+}
+
+const std::string &SelectWindow::item_text(int i) const {
+	static const std::string empty;
+	return i >= 0 && i < int(items_.size()) ? items_[size_t(i)]->text : empty;
 }
 
 void SelectWindow::set_pos(int nx, int ny) {
