@@ -71,3 +71,45 @@ UUID-named temporary save directory and enters the
 original MoviePlay script. Launch again without the environment variables to
 resume ordinary play. The diagnostic C API and environment entry are excluded
 from Release builds; no movie or other game resource is bundled.
+
+## Full-route automation
+
+`make -C engine tests` also builds `build/host/playthrough`. It drives the
+real engine with the same mouse input a player uses: it clicks to advance text,
+finds the active on-screen `SelectWindow`, reads its labels and disabled state,
+and clicks the chosen item's bounds. It never edits script variables to force a
+branch. When a profile with cleared endings shows the already-read-scene
+prompt (`SCSKIP`), the runner declines it so the route is still played in full.
+
+```sh
+build/host/playthrough /path/to/SET_UP /path/to/中文三号补丁 --chs \
+  --policy first --click-interval 3 --save /path/with/GAMEDATA.DAT \
+  --report route.json --shots route-shots
+build/host/playthrough /path/to/SET_UP /path/to/中文三号补丁 --chs \
+  --choices 0,0,1,0 --save /path/with/GAMEDATA.DAT --report choice-route.json
+```
+
+`--choices` is a comma-separated list of zero-based item indexes consumed at
+successive choices; if a requested item is disabled, the runner falls back to
+the first enabled item. `--original` selects the untranslated game encoding
+and script set. `--report` records visited scripts, every menu with its labels,
+disabled states and click position, counters, final global flags and periodic
+RSS samples. `--progress N` prints a checkpoint every N frames.
+
+Clearing a route writes `G[1]`, `G[2]` or `G[3]` to `GAMEDATA.DAT` in the
+chosen save directory. Reuse the same `--save` directory for all playthroughs:
+those flags unlock the gallery row on the title screen (START moves up) and
+unlock the second final-route choice ("能够救赎") at `S04_05I`. The coordinated
+acceptance suite includes those five shared-profile runs plus three
+fresh-profile runs for `S04_06L` and the early `S01_14G2` / `S01_14J2`
+endings:
+
+```sh
+python3 tools/validate_full_routes.py /path/to/SET_UP /path/to/中文三号补丁
+```
+
+The suite writes JSON reports, per-run logs, final screenshots and
+`summary.json` under `build/validation/full-routes/` by default. It requires
+player-owned game data and never copies it into the repository.
+Use `--start N --end N` to rerun selected phases and `--collect` to rebuild the
+summary by evaluating existing reports without replaying the game.

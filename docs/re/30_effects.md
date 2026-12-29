@@ -691,6 +691,11 @@ palette (8-bit), +0x51 dirty, +0x58 dirty-rect list.
 * Move language: the exact meaning of the four size fields per step and
   `FUN_00403db0` interpolation; sprite-relative targets for sp_move.
 * bg_anime data format (`N_1fe`) and the 87 trans patterns other than #86.
+  Reachability check (2026-12-29): none of the disassembled scene scripts
+  calls the `func_lib` wrapper region (`L+d904..L+dec8`, containing the
+  `"bg_anime"` push at `L+de1c`), and eight real-input routes never trigger
+  its warning. Treat it as dormant shipped-engine capability unless a caller
+  is found; pattern #86 remains the only transition pattern used by scenes.
 * Order of the strings in `G[881]` / `G[884]` (taken from the USER_VAR byte
   order; not checked against the VM's initialiser).
 * The MMX/SSE variants chosen at run time may round differently from the C

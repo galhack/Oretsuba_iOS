@@ -2,7 +2,7 @@
 
 《俺たちに翼はない》（Navel，2009）的 iPhone / iPad / Apple Vision Pro / Mac 原生移植。
 
-> **v0.1.1 预发布。** 中文版启动时直接进入游戏标题主界面，无需点击三张补丁提示图。 iPhone、iPad、Vision Pro 已实机确认中文正文、声音与推进；iPad 普通／快速存读档、Vision Pro 普通存读档、原生大按钮、回想切换和章节文字均已通过。iPhone／Vision Pro 第一段片头、iPad 第二段片头的连续画面、音乐和结束返回已通过实机确认。Mac 已验证中文开篇与发布构建的目录选择。完整角色路线尚未逐一通关，部分视觉效果仍有逆向开放问题，详见[验证记录与覆盖边界](docs/VALIDATION.md)。安装包见 [v0.1.1 Release](https://github.com/galhack/Oretsuba_iOS/releases/tag/v0.1.1)。
+> **v0.1.1 预发布。** 中文版启动时直接进入游戏标题主界面，无需点击三张补丁提示图。 iPhone、iPad、Vision Pro 已实机确认中文正文、声音与推进；iPad 普通／快速存读档、Vision Pro 普通存读档、原生大按钮、回想切换和章节文字均已通过。iPhone／Vision Pro 第一段片头、iPad 第二段片头的连续画面、音乐和结束返回已通过实机确认。Mac 已验证中文开篇与发布构建的目录选择。2026-12-29 追加原生引擎宿主上的真实点击全流程通关：保留同一存档，取得三条角色 Good End 的跨周目标志后解锁并走通最终真结局，覆盖 `SR_00`–`SR_04` 五个片尾；另在全新档位走通 `S04_06L` 与两个 S01 提前收束 Bad End，并修复 `S04_13B` 的缺音资源解析。原版脚本路径也完成一条完整主线。全流程运行在 macOS 测试宿主而非实体设备长跑，视觉逐像素一致性仍缺原始 Windows 画面逐帧对照，详见[验证记录与覆盖边界](docs/VALIDATION.md)。安装包见 [v0.1.1 Release](https://github.com/galhack/Oretsuba_iOS/releases/tag/v0.1.1)。
 
 本项目从零重写了游戏所用的 Lucifen 引擎（脚本虚拟机、图层合成、过渡与特效、文本、界面、音频、
 片头动画、存档），在 Apple 设备上原生运行，并支持「中文三号补丁」汉化。
@@ -124,11 +124,16 @@ build/host/quick_save /path/to/SET_UP
 build/host/command_input /path/to/SET_UP
 build/host/native_coverage /path/to/SET_UP
 build/host/native_coverage /path/to/SET_UP /path/to/中文三号补丁
+build/host/engine_restart /path/to/SET_UP
+build/host/memory_guard /path/to/SET_UP
+build/host/sound_fallback /path/to/SET_UP
 build/host/image_blend
+build/host/fx_test
 build/host/movie_flow /path/to/SET_UP /path/to/中文三号补丁
 python3 tools/test_chinese_save.py /path/to/SET_UP /path/to/中文三号补丁
 python3 tools/test_quick_save.py /path/to/SET_UP /path/to/中文三号补丁
 python3 tools/test_history_toggle.py /path/to/SET_UP /path/to/中文三号补丁
+python3 tools/validate_full_routes.py /path/to/SET_UP /path/to/中文三号补丁
 xcrun swiftc -module-cache-path build/swift-module-cache \
   app/Sources/App/FolderImport.swift app/Tests/FolderImportTests.swift \
   -o build/folder-import-tests
@@ -139,5 +144,7 @@ tools/apple/package.sh macos     # 本地 ad-hoc 签名的 Mac Catalyst 包
 ```
 
 产物在 `build/packages/`，不包含游戏数据。未签名 IPA 不能直接通过设备安装工具安装；需由用户自己的账号签名。Mac 包尚未公证。
+
+`validate_full_routes.py` 用真实点击自动运行八条流程：前五轮共用一个存档目录，先取得三条角色 Good End 的跨周目标志，再解锁并验证最终真结局，同时覆盖 S01 的第二个片尾；后三轮各用全新档位验证 `S04_06L`、`S01_14G2`、`S01_14J2` 三个 Bad End／提前收束。每次运行的 JSON 报告记录选项、禁用状态、剧本轨迹和内存采样。运行方式与选项见 [引擎指南](docs/ENGINE_GUIDE.md#full-route-automation)，实际结果与覆盖边界见[验证记录](docs/VALIDATION.md)。
 
 维护者：galhack <galhack@protonmail.com>。
