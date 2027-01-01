@@ -96,6 +96,23 @@ and script set. `--report` records visited scripts, every menu with its labels,
 disabled states and click position, counters, final global flags and periodic
 RSS samples. `--progress N` prints a checkpoint every N frames.
 
+For screenshot/effect inspection, `--shot-frames F,F,...` writes those exact
+frames to `--shots` (alongside the existing choice and final captures), and
+`--pause-click A-B` suppresses clicks in an inclusive frame interval so fades
+or sprite motion can settle before a comparison. For example:
+
+```sh
+build/host/playthrough /path/to/SET_UP --original --policy first \
+  --click-interval 3 --max-frames 20995 --pause-click 20920-20995 \
+  --progress 0 --shots /tmp/ore-laugh \
+  --shot-frames 20920,20950,20975,20995 --report /tmp/ore-laugh.json
+```
+
+To check rendered geometry against the original Windows executable through
+CrossOver, use [tools/visual_reference/README.md](../tools/visual_reference/README.md).
+Those helpers are development-only and keep game screenshots in ignored
+`build/visual-ref/` output.
+
 Clearing a route writes `G[1]`, `G[2]` or `G[3]` to `GAMEDATA.DAT` in the
 chosen save directory. Reuse the same `--save` directory for all playthroughs:
 those flags unlock the gallery row on the title screen (START moves up) and

@@ -6,7 +6,8 @@
 //   playthrough DATA PATCH --chs [--choices 0,2,1,...] [--policy first|last|cycle|random]
 //               [--save DIR] [--report FILE] [--shots DIR] [--seed N]
 //               [--click-interval N] [--max-frames N] [--stall-frames N]
-//               [--expect-return SCRIPT] [--original] [--verbose]
+//               [--shot-frames F,F,...] [--expect-return SCRIPT]
+//               [--pause-click A-B] [--original] [--verbose]
 #include <sys/resource.h>
 #include <unistd.h>
 #include <mach/mach.h>
@@ -120,6 +121,8 @@ int main(int argc, char **argv) {
 	if (argi < argc && argv[argi][0] != '-') patch = argv[argi++];
 	std::string policy = "first", sequence_text, save_arg, report_path, shots_dir, expect_return;
 	std::vector<int> sequence;
+	std::set<int> shot_frames;
+	std::vector<std::pair<int, int>> pause_clicks;
 	int max_frames = 2000000, stall_frames = 30000, click_interval = 6, seed = 1;
 	int progress_every = 50000;
 	bool chs = false, verbose = false, original = false;
@@ -133,6 +136,22 @@ int main(int argc, char **argv) {
 		else if (a == "--save") save_arg = next();
 		else if (a == "--report") report_path = next();
 		else if (a == "--shots") shots_dir = next();
+		else if (a == "--shot-frames") {
+			std::stringstream ss(next());
+			std::string token;
+			while (std::getline(ss, token, ',')) {
+				if (!token.empty()) shot_frames.insert(atoi(token.c_str()));
+			}
+		}
+		else if (a == "--pause-click") {
+			std::string range = next();
+			size_t dash = range.find('-');
+			if (dash == std::string::npos) {
+				fprintf(stderr, "bad --pause-click range %s\n", range.c_str());
+				return 2;
+			}
+			pause_clicks.push_back({atoi(range.substr(0, dash).c_str()), atoi(range.substr(dash + 1).c_str())});
+		}
 		else if (a == "--seed") seed = atoi(next().c_str());
 		else if (a == "--click-interval") click_interval = std::max(2, atoi(next().c_str()));
 		else if (a == "--max-frames") max_frames = atoi(next().c_str());
@@ -261,6 +280,11 @@ int main(int argc, char **argv) {
 			uint32_t last_msg_hash = 0;
 			int last_used = -1;
 			uint64_t last_frame_serial = engine.frame_serial();
+			auto clicks_paused = [&](int at) {
+				for (const auto &r : pause_clicks)
+					if (at >= r.first && at <= r.second) return true;
+				return false;
+			};
 			for (frame = 0; frame < max_frames; ++frame) {
 				platform.clock = int64_t(frame) * 1000 / 60;
 				if (release_at >= 0 && frame >= release_at) {
@@ -278,7 +302,7 @@ int main(int argc, char **argv) {
 					// skip each already-read scene. Decline so every route is
 					// played in full; Yes is the left button, No the right.
 					current_choice_handle = 0;
-					if (release_at < 0 && frame >= next_skip_decline) {
+					if (release_at < 0 && frame >= next_skip_decline && !clicks_paused(frame)) {
 						click(480, 260);
 						next_skip_decline = frame + 24;
 						last_activity = frame;
@@ -339,7 +363,7 @@ int main(int argc, char **argv) {
 							fprintf(stderr, " -> %d at (%d,%d)\n", wanted, rec.x, rec.y);
 						}
 					}
-					if (release_at < 0 && frame >= choice_ready && choice_clicks < 3) {
+					if (release_at < 0 && frame >= choice_ready && choice_clicks < 3 && !clicks_paused(frame)) {
 						// A menu that remains visible long after its click may not have
 						// received the press; retry rather than getting stuck silently.
 						if (choice_clicks == 0 || frame >= choice_ready + 180 * choice_clicks) {
@@ -361,7 +385,7 @@ int main(int argc, char **argv) {
 					} else {
 						title_since = -1;
 					}
-					if (title && !seen_story && release_at < 0 && frame >= next_title_click) {
+					if (title && !seen_story && release_at < 0 && frame >= next_title_click && !clicks_paused(frame)) {
 						// Unlocking the gallery adds its row and shifts START up.
 						const auto &globals = engine.vm.globals();
 						bool cleared = globals.size() > 3 && (engine.vm.mem().rd32(engine.vm.global_addr(1)) ||
@@ -369,7 +393,7 @@ int main(int argc, char **argv) {
 						                                       engine.vm.mem().rd32(engine.vm.global_addr(3)));
 						click(730, cleared ? 345 : 384);
 						next_title_click = frame + 24;
-					} else if (seen_story && !title && release_at < 0 && frame >= next_advance) {
+					} else if (seen_story && !title && release_at < 0 && frame >= next_advance && !clicks_paused(frame)) {
 						// Advance dialogue by clicking the middle of the text area.
 						click(400, 500);
 						next_advance = frame + click_interval;
@@ -377,6 +401,11 @@ int main(int argc, char **argv) {
 				}
 				int status = engine.frame(platform.clock);
 				engine.mixer.mix(audio.data(), 735);
+				if (!shots_dir.empty() && shot_frames.count(frame)) {
+					char name[64];
+					snprintf(name, sizeof name, "/frame-%06d.png", frame);
+					write_png(engine.framebuffer(), shots_dir + name);
+				}
 				if (engine.movie && engine.movie_state == 2 && engine.frame_serial() != last_frame_serial)
 					last_activity = frame;
 				last_frame_serial = engine.frame_serial();
